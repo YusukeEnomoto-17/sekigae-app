@@ -7,7 +7,7 @@
     <style>
         @page {
             size: A4 landscape;
-            margin: 15mm;
+            margin: 10mm;
         }
         body {
             -webkit-print-color-adjust: exact;
@@ -33,12 +33,12 @@
             border-radius: 8px;
             padding: 4px;
             text-align: center;
-            min-height: 80px;
+            min-height: 65px;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            line-height: 1.3;
+            line-height: 1.2;
             overflow: hidden;
             position: relative;
         }
@@ -46,13 +46,13 @@
             position: absolute;
             top: 2px;
             left: 6px;
-            font-size: 24px; /* 漢字と同じサイズに拡大 */
+            font-size: 20px; /* 漢字と同じサイズに縮小 */
             color: #9ca3af; /* 名前と被っても読めるように少し薄いグレーに変更 */
             font-weight: bold;
             z-index: 0; /* 名前の後ろに配置されるように設定 */
         }
         .seat .romaji {
-            font-size: 9px;
+            font-size: 8px;
             font-weight: normal;
             color: #6b7280;
             display: block;
@@ -64,7 +64,7 @@
             z-index: 1; /* 番号の手前に配置 */
         }
         .seat .kana {
-            font-size: 12px;
+            font-size: 10px;
             font-weight: normal;
             color: #4b5563;
             white-space: nowrap;
@@ -74,7 +74,7 @@
             z-index: 1; /* 番号の手前に配置 */
         }
         .seat .kanji {
-            font-size: 24px;
+            font-size: 20px;
             font-weight: bold;
             color: #1f2937;
             white-space: nowrap;
@@ -86,7 +86,7 @@
         .blackboard {
             background-color: #374151;
             color: white;
-            padding: 10px;
+            padding: 6px;
             text-align: center;
             font-size: 1.1rem;
             font-weight: bold;
@@ -185,12 +185,12 @@
                 const maxWidth = seat.clientWidth - 8;
                 
                 const kanji = seat.querySelector('.kanji');
-                // デフォルト24px、最小10pxで自動縮小
-                if (kanji) adjustFontSize(kanji, 24, 10, maxWidth);
+                // デフォルト20px、最小10pxで自動縮小
+                if (kanji) adjustFontSize(kanji, 20, 10, maxWidth);
 
                 const kana = seat.querySelector('.kana');
-                // ふりがなもデフォルト12px、最小8pxで自動縮小
-                if (kana) adjustFontSize(kana, 12, 8, maxWidth);
+                // ふりがなもデフォルト10px、最小7pxで自動縮小
+                if (kana) adjustFontSize(kana, 10, 7, maxWidth);
             });
         });
     </script>
