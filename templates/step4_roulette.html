@@ -1,4 +1,3 @@
-<!-- templates/step4_roulette.html -->
 {% extends "layout.html" %}
 {% block content %}
 <div class="max-w-7xl mx-auto text-center">
@@ -87,12 +86,33 @@ document.addEventListener('DOMContentLoaded', function() {
     let rouletteInterval;
     let finalArrangement;
     
+    // 名前を「苗字（大）」と「名前（極小）」に分割してフォーマットする関数
+    function formatName(name) {
+        if (!name) return '';
+        // 半角スペースまたは全角スペースで分割
+        const parts = name.trim().split(/[ 　]+/);
+        if (parts.length > 1) {
+            const lastName = parts[0];
+            const firstName = parts.slice(1).join(' ');
+            // 苗字は特大、名前は極小で表示
+            return `<div class="flex flex-col items-center justify-center leading-none w-full">
+                        <span class="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-800 w-full truncate tracking-widest">${lastName}</span>
+                        <span class="text-[0.5rem] sm:text-[0.65rem] md:text-xs text-gray-600 mt-1 truncate w-full tracking-wider">${firstName}</span>
+                    </div>`;
+        } else {
+            // スペースがない場合はそのまま大きめに表示
+            return `<span class="text-lg sm:text-xl md:text-2xl font-extrabold text-gray-800 w-full truncate tracking-widest">${name}</span>`;
+        }
+    }
+
     function createSeatElement(student) {
         const seatDiv = document.createElement('div');
-        seatDiv.className = 'p-2 rounded-md aspect-video flex items-center justify-center text-center';
+        // paddingを小さくし(p-1)、はみ出し防止(overflow-hidden)を追加
+        seatDiv.className = 'p-1 rounded-md aspect-video flex items-center justify-center text-center overflow-hidden';
         if (student) {
-            seatDiv.className += ' bg-blue-200 border border-blue-400';
-            seatDiv.innerHTML = `<span class="font-semibold text-sm">${student.name}</span>`;
+            seatDiv.className += ' bg-blue-200 border-2 border-blue-400 shadow-sm';
+            // フォーマット関数を適用
+            seatDiv.innerHTML = formatName(student.name);
         } else {
             seatDiv.className += ' bg-gray-200';
         }
@@ -127,9 +147,11 @@ document.addEventListener('DOMContentLoaded', function() {
                          if(v.tags.includes('together')) detailsHTML += '<span class="text-pink-500 text-xs">💖</span>';
                          
                          if(v.messages.length > 0) {
-                            detailsHTML += `<div class="text-xs mt-1">${v.messages.join('<br>')}</div>`;
+                            // 検証画面のメッセージも少し小さくして枠内に収めやすくする
+                            detailsHTML += `<div class="text-[0.65rem] mt-1 leading-tight text-gray-700 bg-white/60 rounded px-1 w-full overflow-hidden">${v.messages.join('<br>')}</div>`;
                          }
-                         seatDiv.innerHTML = `<span class="font-semibold text-sm">${student.name}</span>${detailsHTML}`;
+                         // 検証モード時の表示も formatName を使用
+                         seatDiv.innerHTML = `<div class="flex flex-col items-center w-full overflow-hidden">${formatName(student.name)}<div class="mt-1 flex flex-col items-center w-full">${detailsHTML}</div></div>`;
                     }
                     container.appendChild(seatDiv);
                 } else {
