@@ -45,10 +45,11 @@
         .seat .student-number {
             position: absolute;
             top: 2px;
-            left: 4px;
-            font-size: 10px;
-            color: #6b7280;
+            left: 6px;
+            font-size: 24px; /* 漢字と同じサイズに拡大 */
+            color: #9ca3af; /* 名前と被っても読めるように少し薄いグレーに変更 */
             font-weight: bold;
+            z-index: 0; /* 名前の後ろに配置されるように設定 */
         }
         .seat .romaji {
             font-size: 9px;
@@ -59,6 +60,8 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            position: relative;
+            z-index: 1; /* 番号の手前に配置 */
         }
         .seat .kana {
             font-size: 12px;
@@ -67,6 +70,8 @@
             white-space: nowrap;
             display: inline-block;
             max-width: 100%;
+            position: relative;
+            z-index: 1; /* 番号の手前に配置 */
         }
         .seat .kanji {
             font-size: 24px;
@@ -75,6 +80,8 @@
             white-space: nowrap;
             display: inline-block;
             max-width: 100%;
+            position: relative;
+            z-index: 1; /* 番号の手前に配置 */
         }
         .blackboard {
             background-color: #374151;
