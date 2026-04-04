@@ -33,7 +33,7 @@
             border-radius: 8px;
             padding: 4px;
             text-align: center;
-            min-height: 60px;
+            min-height: 80px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -61,15 +61,20 @@
             text-overflow: ellipsis;
         }
         .seat .kana {
-            font-size: 10px;
+            font-size: 12px;
             font-weight: normal;
             color: #4b5563;
+            white-space: nowrap;
+            display: inline-block;
+            max-width: 100%;
         }
         .seat .kanji {
-            font-size: 18px;
+            font-size: 24px;
             font-weight: bold;
             color: #1f2937;
             white-space: nowrap;
+            display: inline-block;
+            max-width: 100%;
         }
         .blackboard {
             background-color: #374151;
@@ -153,5 +158,34 @@
         <div class="blackboard mt-4">教卓</div>
     </div>
 
+    <script>
+        // 読み込み時に長い名前がはみ出さないようフォントサイズを自動調整
+        window.addEventListener('load', () => {
+            const adjustFontSize = (element, maxFontSize, minFontSize, maxWidth) => {
+                let fontSize = maxFontSize;
+                element.style.fontSize = fontSize + 'px';
+                
+                // スクロール幅が許容幅を超えている間は、フォントを少しずつ小さくする
+                while (element.scrollWidth > maxWidth && fontSize > minFontSize) {
+                    fontSize -= 0.5;
+                    element.style.fontSize = fontSize + 'px';
+                }
+            };
+
+            const seats = document.querySelectorAll('.seat');
+            seats.forEach(seat => {
+                // 座席の枠内の利用可能幅（左右のpadding合計8pxを引く）
+                const maxWidth = seat.clientWidth - 8;
+                
+                const kanji = seat.querySelector('.kanji');
+                // デフォルト24px、最小10pxで自動縮小
+                if (kanji) adjustFontSize(kanji, 24, 10, maxWidth);
+
+                const kana = seat.querySelector('.kana');
+                // ふりがなもデフォルト12px、最小8pxで自動縮小
+                if (kana) adjustFontSize(kana, 12, 8, maxWidth);
+            });
+        });
+    </script>
 </body>
 </html>
