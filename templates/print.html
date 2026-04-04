@@ -1,4 +1,3 @@
-<!-- templates/print.html -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -41,6 +40,15 @@
             justify-content: center;
             line-height: 1.3;
             overflow: hidden;
+            position: relative;
+        }
+        .seat .student-number {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            font-size: 10px;
+            color: #6b7280;
+            font-weight: bold;
         }
         .seat .romaji {
             font-size: 9px;
@@ -101,6 +109,7 @@
                         {% set student = arrangement.get((r, c)) %}
                         <div class="seat">
                             {% if student %}
+                                <span class="student-number">{{ student.number }}</span>
                                 {% if student.name_en %}<span class="romaji">{{ student.name_en }}</span>{% endif %}
                                 <span class="kana">{{ student.name_kana }}</span>
                                 <span class="kanji">{{ student.name }}</span>
@@ -129,6 +138,7 @@
                         {% set student = arrangement.get((r, c)) %}
                         <div class="seat">
                             {% if student %}
+                                <span class="student-number">{{ student.number }}</span>
                                 {% if student.name_en %}<span class="romaji">{{ student.name_en }}</span>{% endif %}
                                 <span class="kana">{{ student.name_kana }}</span>
                                 <span class="kanji">{{ student.name }}</span>
