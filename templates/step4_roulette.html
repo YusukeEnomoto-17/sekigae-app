@@ -86,33 +86,13 @@ document.addEventListener('DOMContentLoaded', function() {
     let allArrangements = [];
     let rouletteInterval;
     let finalArrangement;
-        // ↓追加：名前を「苗字（大）」と「名前（極小）」に分割してフォーマットする関数
-    function formatName(name) {
-        if (!name) return '';
-        // 半角スペースまたは全角スペースで分割
-        const parts = name.trim().split(/[ 　]+/);
-        if (parts.length > 1) {
-            const lastName = parts[0];
-            const firstName = parts.slice(1).join(' ');
-            // 苗字は特大(3xl)、名前は極小(xs)で表示
-            return `<div class="flex flex-col items-center justify-center leading-none w-full">
-                        <span class="text-2xl md:text-3xl font-extrabold text-gray-800 w-full truncate tracking-widest">${lastName}</span>
-                        <span class="text-[0.65rem] md:text-xs text-gray-600 mt-1 truncate w-full tracking-wider">${firstName}</span>
-                    </div>`;
-        } else {
-            // スペースがない場合はそのまま大きめに表示
-            return `<span class="text-xl md:text-2xl font-extrabold text-gray-800 w-full truncate tracking-widest">${name}</span>`;
-        }
-    }
-
+    
     function createSeatElement(student) {
         const seatDiv = document.createElement('div');
-        // overflow-hidden を追加し、パディングを少し狭く(p-1)して描画領域を広げました
-        seatDiv.className = 'p-1 rounded-md aspect-video flex items-center justify-center text-center overflow-hidden';
+        seatDiv.className = 'p-2 rounded-md aspect-video flex items-center justify-center text-center';
         if (student) {
-            seatDiv.className += ' bg-blue-200 border-2 border-blue-400 shadow-sm';
-            // 先ほど作ったフォーマット関数を適用
-            seatDiv.innerHTML = formatName(student.name);
+            seatDiv.className += ' bg-blue-200 border border-blue-400';
+            seatDiv.innerHTML = `<span class="font-semibold text-sm">${student.name}</span>`;
         } else {
             seatDiv.className += ' bg-gray-200';
         }
@@ -122,6 +102,26 @@ document.addEventListener('DOMContentLoaded', function() {
     function renderSeatMap(container, arrangement, verificationData = {}) {
         container.innerHTML = '';
         const maxRow = Math.max(...arrangement.map(s => s.pos[0]));
+        const maxCol = Math.max(...arrangement.map(s => s.pos[1]));
+        container.style.gridTemplateColumns = `repeat(${maxCol + 1}, 1fr)`;
+
+        const arrangementMap = new Map(arrangement.map(s => [s.pos.join(','), s.student]));
+
+        const blackboard = document.createElement('div');
+        blackboard.textContent = '教卓';
+        blackboard.className = 'col-span-full bg-gray-800 text-white text-center py-2 rounded-md font-bold mb-2';
+        container.appendChild(blackboard);
+
+        for (let r = 0; r <= maxRow; r++) {
+            for (let c = 0; c <= maxCol; c++) {
+                const student = arrangementMap.get(`${r},${c}`);
+                if (student !== undefined) {
+                    const seatDiv = createSeatElement(student);
+                    if (student && verificationData[student.id]) {
+                         const v = verificationData[student.id];
+                         seatDiv.className = seatDiv.className.replace(/bg-\w+-\d+/g, v.status === 'ok' ? 'bg-green-100' : 'bg-red-100');
+                         seatDiv.className = seatDiv.className.replace(/border-\w+-\d+/g, v.status === 'ok' ? 'border-green-400' : 'border-red-400');
+                         
                          let detailsHTML = '';
                          if(v.tags.includes('apart')) detailsHTML += '<span class="text-red-500 text-xs">💔</span>';
                          if(v.tags.includes('together')) detailsHTML += '<span class="text-pink-500 text-xs">💖</span>';
@@ -264,4 +264,3 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 {% endblock %}
-
