@@ -79,7 +79,7 @@
     </div>
 
     <script type="module">
-        import { generateArrangements, verifyArrangement } from './js/seating.js';
+        import { generateArrangements, verifyArrangement, randomInt } from './js/seating.js';
         import { getSession, setSession, requireSession } from './js/storage.js';
         import { escapeHtml } from './js/common.js';
 
@@ -184,7 +184,7 @@
             solutions = data.solutions;
             randoms = data.randoms;
             allArrangements = [...randoms, ...solutions];
-            finalArrangement = solutions[Math.floor(Math.random() * solutions.length)];
+            finalArrangement = solutions[randomInt(solutions.length)];
 
             let count = 0;
             rouletteInterval = setInterval(() => {

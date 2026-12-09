@@ -73,15 +73,54 @@ export function getNeighbors(r, c, seatMap) {
 }
 
 /**
+ * 偏りのない一様乱数整数 [0, max) を返す (crypto.getRandomValues + リジェクションサンプリング)
+ * @param {number} max
+ * @returns {number}
+ */
+export function randomInt(max) {
+    if (max <= 1) return 0;
+    const cryptoObj = globalThis.crypto;
+    if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+        const range = 0x100000000;
+        const limit = range - (range % max);
+        const buf = new Uint32Array(1);
+        let value;
+        do {
+            cryptoObj.getRandomValues(buf);
+            value = buf[0];
+        } while (value >= limit);
+        return value % max;
+    }
+    return Math.floor(Math.random() * max);
+}
+
+/**
  * Fisher-Yates シャッフル (in-place)
  * @param {Array} array
  */
 function shuffle(array) {
     for (let i = array.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = randomInt(i + 1);
         [array[i], array[j]] = [array[j], array[i]];
     }
     return array;
+}
+
+/**
+ * 最前列・最後列の候補座席プールを取得する
+ * 従来の slice(0, count) だと左端・右端に偏るため、同じ行の全座席を候補に含める
+ * @param {Array<[number, number]>} sortedSeats 行・列で昇順ソート済みの座席配列
+ * @param {number} count 対象生徒数
+ * @param {'front'|'back'} side
+ * @returns {Array<[number, number]>}
+ */
+function getSectionSeats(sortedSeats, count, side) {
+    if (count <= 0 || sortedSeats.length === 0) return [];
+    const targetSlice = side === 'front' ? sortedSeats.slice(0, count) : sortedSeats.slice(-count);
+    const boundaryRow = side === 'front'
+        ? targetSlice[targetSlice.length - 1][0]
+        : targetSlice[0][0];
+    return sortedSeats.filter(([r]) => (side === 'front' ? r <= boundaryRow : r >= boundaryRow));
 }
 
 /**
@@ -143,7 +182,7 @@ export class SeatingArranger {
             const frontStudentIds = this.constraints.front || [];
             if (frontStudentIds.length > 0) {
                 const frontSectionSeats = new Set(
-                    sortedSeats.slice(0, frontStudentIds.length).map(([r, c]) => posKey(r, c))
+                    getSectionSeats(sortedSeats, frontStudentIds.length, 'front').map(([r, c]) => posKey(r, c))
                 );
                 for (const sid of frontStudentIds) {
                     if (studentPositions.has(sid)) {
@@ -158,7 +197,7 @@ export class SeatingArranger {
             const backStudentIds = this.constraints.back || [];
             if (backStudentIds.length > 0) {
                 const backSectionSeats = new Set(
-                    sortedSeats.slice(-backStudentIds.length).map(([r, c]) => posKey(r, c))
+                    getSectionSeats(sortedSeats, backStudentIds.length, 'back').map(([r, c]) => posKey(r, c))
                 );
                 for (const sid of backStudentIds) {
                     if (studentPositions.has(sid)) {
@@ -202,11 +241,11 @@ export class SeatingArranger {
             sid => !placedSids.has(sid) && this.studentIds.has(sid)
         );
         if (frontSids.length > 0) {
-            const availableFront = sortedSeats
-                .slice(0, frontSids.length)
+            const availableFront = getSectionSeats(sortedSeats, frontSids.length, 'front')
                 .filter(([r, c]) => arrangement.get(posKey(r, c)) === null);
             if (availableFront.length < frontSids.length) return null;
             shuffle(frontSids);
+            shuffle(availableFront);
             frontSids.forEach((sid, i) => {
                 const [r, c] = availableFront[i];
                 arrangement.set(posKey(r, c), sid);
@@ -218,11 +257,11 @@ export class SeatingArranger {
             sid => !placedSids.has(sid) && this.studentIds.has(sid)
         );
         if (backSids.length > 0) {
-            const availableBack = sortedSeats
-                .slice(-backSids.length)
+            const availableBack = getSectionSeats(sortedSeats, backSids.length, 'back')
                 .filter(([r, c]) => arrangement.get(posKey(r, c)) === null);
             if (availableBack.length < backSids.length) return null;
             shuffle(backSids);
+            shuffle(availableBack);
             backSids.forEach((sid, i) => {
                 const [r, c] = availableBack[i];
                 arrangement.set(posKey(r, c), sid);
@@ -234,6 +273,7 @@ export class SeatingArranger {
         const togetherPairs = (this.constraints.together || []).filter(
             p => !placedSids.has(p[0]) && !placedSids.has(p[1]) && this.studentIds.has(p[0]) && this.studentIds.has(p[1])
         );
+        shuffle(togetherPairs);
         let emptySeats = [];
         for (const [key, sid] of arrangement.entries()) {
             if (sid === null) {
@@ -251,7 +291,7 @@ export class SeatingArranger {
                     const neighbors = getNeighbors(seat1[0], seat1[1], this.seatMap);
                     const emptyNeighbors = neighbors.filter(([nr, nc]) => arrangement.get(posKey(nr, nc)) === null);
                     if (emptyNeighbors.length > 0) {
-                        const seat2 = emptyNeighbors[Math.floor(Math.random() * emptyNeighbors.length)];
+                        const seat2 = emptyNeighbors[randomInt(emptyNeighbors.length)];
                         const key2 = posKey(seat2[0], seat2[1]);
                         arrangement.set(key1, pair[0]);
                         arrangement.set(key2, pair[1]);

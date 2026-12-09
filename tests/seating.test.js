@@ -145,3 +145,34 @@ test('generateOrderedArrangement places students column-major with front/back/ex
     assert.equal(map.get('1,1'), 1);
     assert.equal(map.has('0,1'), false);
 });
+
+test('front-row students are distributed across the entire front row without left-edge bias', () => {
+    const students = Array.from({ length: 12 }, (_, i) => ({
+        id: i + 1,
+        number: String(i + 1),
+        name: `S${i + 1}`,
+        name_kana: `S${i + 1}`,
+        name_en: '',
+    }));
+    const activeSeats = [];
+    for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 4; c++) {
+            activeSeats.push([r, c]);
+        }
+    }
+    const arranger = new SeatingArranger(students, activeSeats, { front: [1] });
+    const colsSeen = new Set();
+    for (let i = 0; i < 60; i++) {
+        const sol = arranger.solve();
+        assert.ok(sol);
+        for (const [key, sid] of sol.entries()) {
+            if (sid === 1) {
+                const [r, c] = key.split(',').map(Number);
+                assert.equal(r, 0);
+                colsSeen.add(c);
+            }
+        }
+    }
+    // Should appear in more than just column 0 (expected: all 4 columns)
+    assert.ok(colsSeen.size >= 3, `Expected front student across columns, saw: ${[...colsSeen]}`);
+});
