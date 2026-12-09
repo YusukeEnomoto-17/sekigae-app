@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>インテリジェント席替えメーカー</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-700">インテリジェント席替えメーカー</h1>
+        </header>
+        <main>
+            <div class="max-w-6xl mx-auto bg-white p-8 rounded-xl shadow-md">
+                <h2 class="text-2xl font-bold text-center mb-6">📢 座席の希望</h2>
+
+                <div id="error-box" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-6" role="alert">
+                    <strong class="font-bold">エラー:</strong>
+                    <span id="error-message" class="block sm:inline"></span>
+                </div>
+
+                <form id="conditions-form">
+                    <!-- 公開条件 -->
+                    <div class="mb-8 p-6 border border-gray-200 rounded-lg">
+                        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                            <!-- 最前列希望 -->
+                            <div>
+                                <h4 class="font-semibold text-lg mb-2">👓 最前列が良い生徒</h4>
+                                <div id="public-front-list" class="w-full h-40 border rounded-md p-2 overflow-y-auto bg-white"></div>
+                            </div>
+                            <!-- 最後列希望 -->
+                            <div>
+                                <h4 class="font-semibold text-lg mb-2">🦒 最後列が良い生徒</h4>
+                                <div id="public-back-list" class="w-full h-40 border rounded-md p-2 overflow-y-auto bg-white"></div>
+                            </div>
+                            <!-- 席から除外 -->
+                            <div>
+                                <h4 class="font-semibold text-lg mb-2">✈️ 席替えから除く生徒</h4>
+                                <p class="text-sm text-gray-600 mb-1">留学中など、今回席が不要な生徒。</p>
+                                <div id="exclude-list" class="w-full h-40 border rounded-md p-2 overflow-y-auto bg-white"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 座席固定 -->
+                    <div class="p-6 border border-gray-200 rounded-lg">
+                        <h3 class="text-xl font-bold text-gray-700 mb-4">📌 座席を固定する生徒</h3>
+                        <p class="text-sm text-gray-600 mb-3">特別な事情で座席を固定したい生徒を選択し、座席を指定してください。</p>
+                        <div class="flex flex-wrap gap-4">
+                            <select id="fixed-student-select" class="border rounded-md p-2">
+                                <option value="">生徒を選択...</option>
+                            </select>
+                            <select id="fixed-seat-select" class="border rounded-md p-2">
+                                <option value="">座席を選択...</option>
+                            </select>
+                            <button type="button" id="add-fixed-seat" class="bg-yellow-500 text-white px-4 py-2 rounded-md hover:bg-yellow-600">追加</button>
+                        </div>
+                        <ul id="fixed-seat-list" class="mt-4 list-disc list-inside"></ul>
+                    </div>
+
+                    <div class="flex flex-wrap justify-between items-center mt-8 gap-4">
+                        <a href="step2_secret_conditions.html" class="text-gray-600 hover:text-gray-800">&larr; 戻る</a>
+                        <div class="flex flex-wrap gap-4">
+                            <button type="button" id="ordered-btn" class="bg-gray-600 text-white font-bold py-3 px-6 rounded-md hover:bg-gray-700 transition-colors duration-300 text-lg">
+                                左前から出席番号順
+                            </button>
+                            <button type="submit" id="random-btn" class="bg-blue-600 text-white font-bold py-3 px-6 rounded-md hover:bg-blue-700 transition-colors duration-300 text-lg">
+                                ランダム席替えを実行 &rarr;
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </main>
+        <footer class="text-center mt-12 text-sm text-gray-400">
+            <p>&copy; 2025 YusukeEnomoto. All Rights Reserved.</p>
+        </footer>
+    </div>
+
+    <script type="module">
+        import { generateOrderedArrangement } from './js/seating.js';
+        import { getSession, setSession, requireSession } from './js/storage.js';
+        import { escapeHtml } from './js/common.js';
+
+        if (!requireSession(['students_original', 'active_seats', 'constraints'])) {
+            throw new Error('Redirecting');
+        }
+
+        const studentsOriginal = getSession('students_original', []);
+        const activeSeats = getSession('active_seats', []);
+        const constraints = getSession('constraints', {});
+        const studentMap = new Map(studentsOriginal.map(s => [s.id, s.name]));
+
+        function renderCheckboxList(containerId, inputName, selectedIds) {
+            const container = document.getElementById(containerId);
+            const selectedSet = new Set(selectedIds || []);
+            studentsOriginal.forEach(s => {
+                const label = document.createElement('label');
+                label.className = 'flex items-center p-1 hover:bg-gray-100 rounded';
+                const checkedAttr = selectedSet.has(s.id) ? 'checked' : '';
+                label.innerHTML = `<input type="checkbox" name="${inputName}" value="${s.id}" ${checkedAttr} class="mr-2 h-4 w-4"><span>${escapeHtml(s.name)}</span>`;
+                container.appendChild(label);
+            });
+        }
+
+        renderCheckboxList('public-front-list', 'public_front_row_list', constraints.public_front);
+        renderCheckboxList('public-back-list', 'public_back_row_list', constraints.public_back);
+        renderCheckboxList('exclude-list', 'exclude_list', constraints.exclude);
+
+        const fixedStudentSelect = document.getElementById('fixed-student-select');
+        studentsOriginal.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.name;
+            fixedStudentSelect.appendChild(opt);
+        });
+
+        const fixedSeatSelect = document.getElementById('fixed-seat-select');
+        activeSeats.forEach(seat => {
+            const opt = document.createElement('option');
+            opt.value = JSON.stringify(seat);
+            opt.textContent = `(タテ${seat[0] + 1}, ヨコ${seat[1] + 1})`;
+            fixedSeatSelect.appendChild(opt);
+        });
+
+        const fixedSeatList = document.getElementById('fixed-seat-list');
+
+        function addFixedSeatItem(studentId, studentName, seatPos) {
+            const seatText = `(タテ${seatPos[0] + 1}, ヨコ${seatPos[1] + 1})`;
+            const li = document.createElement('li');
+            li.textContent = `${studentName} → ${seatText}`;
+            li.dataset.fixed = JSON.stringify({ student_id: studentId, pos: seatPos });
+
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.textContent = '✖';
+            removeBtn.className = 'ml-2 text-red-500';
+            removeBtn.onclick = () => li.remove();
+
+            li.appendChild(removeBtn);
+            fixedSeatList.appendChild(li);
+        }
+
+        // Restore fixed seats if any
+        (constraints.fixed || []).forEach(f => {
+            const name = studentMap.get(f.student_id);
+            if (name && f.pos) {
+                addFixedSeatItem(f.student_id, name, f.pos);
+            }
+        });
+
+        document.getElementById('add-fixed-seat').addEventListener('click', () => {
+            const studentId = fixedStudentSelect.value;
+            const studentName = fixedStudentSelect.options[fixedStudentSelect.selectedIndex].text;
+            const seatPosStr = fixedSeatSelect.value;
+            if (!studentId || !seatPosStr) {
+                alert('生徒と座席の両方を選択してください。');
+                return;
+            }
+            addFixedSeatItem(parseInt(studentId, 10), studentName, JSON.parse(seatPosStr));
+            fixedStudentSelect.value = '';
+            fixedSeatSelect.value = '';
+        });
+
+        function collectConstraints() {
+            const currentConstraints = getSession('constraints', {});
+            return {
+                ...currentConstraints,
+                public_front: Array.from(document.querySelectorAll('input[name="public_front_row_list"]:checked')).map(el => parseInt(el.value, 10)),
+                public_back: Array.from(document.querySelectorAll('input[name="public_back_row_list"]:checked')).map(el => parseInt(el.value, 10)),
+                exclude: Array.from(document.querySelectorAll('input[name="exclude_list"]:checked')).map(el => parseInt(el.value, 10)),
+                fixed: Array.from(document.querySelectorAll('#fixed-seat-list li')).map(li => JSON.parse(li.dataset.fixed)),
+            };
+        }
+
+        function showError(msg) {
+            document.getElementById('error-message').textContent = msg;
+            document.getElementById('error-box').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        document.getElementById('ordered-btn').addEventListener('click', () => {
+            const updatedConstraints = collectConstraints();
+            setSession('constraints', updatedConstraints);
+
+            const result = generateOrderedArrangement(studentsOriginal, activeSeats, updatedConstraints);
+            if (result.error) {
+                showError(result.error);
+                return;
+            }
+            setSession('final_arrangement', result.arrangement);
+            window.location.href = 'print.html';
+        });
+
+        document.getElementById('conditions-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const updatedConstraints = collectConstraints();
+            setSession('constraints', updatedConstraints);
+
+            const excludedIds = new Set(updatedConstraints.exclude || []);
+            const studentsNeedingSeats = studentsOriginal.filter(s => !excludedIds.has(s.id));
+
+            if (activeSeats.length < studentsNeedingSeats.length) {
+                showError(`座席数は${activeSeats.length}個、生徒数は${studentsNeedingSeats.length}人で一致しません。座席指定をし直すか、除外生徒を選択してください。`);
+                return;
+            }
+
+            setSession('students', studentsNeedingSeats);
+            window.location.href = 'step4_roulette.html';
+        });
+    </script>
+</body>
+</html>

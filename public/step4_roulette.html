@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>インテリジェント席替えメーカー</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-700">インテリジェント席替えメーカー</h1>
+        </header>
+        <main>
+            <div class="max-w-7xl mx-auto text-center">
+                <div id="roulette-area" class="relative w-full bg-gray-100 p-4 rounded-lg shadow-inner min-h-[60vh] flex items-center justify-center">
+                    <!-- ルーレット表示エリア -->
+                    <div id="roulette-display" class="w-full max-w-5xl">
+                        <div id="seat-map-container" class="grid gap-2 w-full"></div>
+                        <p id="ai-message" class="absolute bottom-4 left-1/2 -translate-x-1/2 text-gray-500 text-sm"></p>
+                    </div>
+
+                    <!-- 結果表示エリア -->
+                    <div id="result-area" class="hidden w-full text-center">
+                        <h2 class="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-500 to-purple-600 mb-6 animate-pulse">新しい座席が決定しました！</h2>
+                        <div id="final-seat-map-container" class="grid gap-2 w-full max-w-5xl mx-auto mb-8"></div>
+                        <div class="flex flex-wrap justify-center items-center gap-4">
+                            <a href="print.html" target="_blank" rel="opener" class="bg-green-600 text-white font-bold py-3 px-6 rounded-md hover:bg-green-700 transition-colors duration-300">
+                                印刷用ページを開く
+                            </a>
+                            <button id="verify-button" class="bg-yellow-500 text-white font-bold py-3 px-6 rounded-md hover:bg-yellow-600 transition-colors duration-300">
+                                ？
+                            </button>
+                            <a href="step3_public_conditions.html" class="bg-gray-500 text-white font-bold py-3 px-6 rounded-md hover:bg-gray-600 transition-colors duration-300">
+                                個別設定に戻る
+                            </a>
+                            <a href="index.html" class="text-gray-600 hover:text-gray-800">最初から設定</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 条件確認モーダル -->
+            <div id="verification-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
+                <div class="bg-white rounded-lg shadow-xl w-full max-w-6xl h-[90vh] flex flex-col p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-2xl font-bold">条件達成状況の確認</h3>
+                        <button id="close-modal" class="text-2xl font-bold">&times;</button>
+                    </div>
+                    <div class="flex-grow grid md:grid-cols-3 gap-6 overflow-hidden">
+                        <div class="md:col-span-2 overflow-auto pr-4">
+                            <div id="verification-seat-map" class="grid gap-2 w-full"></div>
+                        </div>
+                        <div class="overflow-auto pl-4 border-l">
+                            <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+                                <h4 class="font-bold mb-3 text-lg">凡例</h4>
+                                <ul class="space-y-2 text-sm">
+                                    <li class="flex items-center"><span class="w-4 h-4 rounded-full bg-green-100 border border-green-400 mr-2"></span>条件を全て満たしています</li>
+                                    <li class="flex items-center"><span class="w-4 h-4 rounded-full bg-red-100 border border-red-400 mr-2"></span>条件違反があります</li>
+                                    <li class="flex items-center"><span class="text-red-500">💔</span>：「離す」指定の生徒</li>
+                                    <li class="flex items-center"><span class="text-pink-500">💖</span>：「くっつける」指定の生徒</li>
+                                </ul>
+                            </div>
+                            <div id="constraints-list-container" class="p-4 bg-gray-50 rounded-lg">
+                                <h4 class="font-bold mb-3 text-lg">設定した条件リスト</h4>
+                                <div id="constraints-list" class="text-sm space-y-3"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+        <footer class="text-center mt-12 text-sm text-gray-400">
+            <p>&copy; 2025 YusukeEnomoto. All Rights Reserved.</p>
+        </footer>
+    </div>
+
+    <script type="module">
+        import { generateArrangements, verifyArrangement } from './js/seating.js';
+        import { getSession, setSession, requireSession } from './js/storage.js';
+        import { escapeHtml } from './js/common.js';
+
+        if (!requireSession(['students', 'active_seats', 'constraints', 'students_original'])) {
+            throw new Error('Redirecting');
+        }
+
+        const students = getSession('students', []);
+        const studentsOriginal = getSession('students_original', []);
+        const activeSeats = getSession('active_seats', []);
+        const constraints = getSession('constraints', {});
+
+        const rouletteDisplay = document.getElementById('roulette-display');
+        const seatMapContainer = document.getElementById('seat-map-container');
+        const resultArea = document.getElementById('result-area');
+        const finalSeatMapContainer = document.getElementById('final-seat-map-container');
+        const aiMessage = document.getElementById('ai-message');
+        const verifyButton = document.getElementById('verify-button');
+
+        let solutions = [];
+        let randoms = [];
+        let allArrangements = [];
+        let rouletteInterval;
+        let finalArrangement;
+
+        function formatName(name) {
+            if (!name) return '';
+            const parts = name.trim().split(/[ \u3000]+/);
+            if (parts.length > 1) {
+                const lastName = escapeHtml(parts[0]);
+                const firstName = escapeHtml(parts.slice(1).join(' '));
+                return `<div class="flex flex-col items-center justify-center leading-none w-full">
+                            <span class="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-800 w-full truncate tracking-widest">${lastName}</span>
+                            <span class="text-[0.5rem] sm:text-[0.65rem] md:text-xs text-gray-600 mt-1 truncate w-full tracking-wider">${firstName}</span>
+                        </div>`;
+            }
+            return `<span class="text-lg sm:text-xl md:text-2xl font-extrabold text-gray-800 w-full truncate tracking-widest">${escapeHtml(name)}</span>`;
+        }
+
+        function createSeatElement(student) {
+            const seatDiv = document.createElement('div');
+            seatDiv.className = 'p-1 rounded-md aspect-video flex items-center justify-center text-center overflow-hidden';
+            if (student) {
+                seatDiv.className += ' bg-blue-200 border-2 border-blue-400 shadow-sm';
+                seatDiv.innerHTML = formatName(student.name);
+            } else {
+                seatDiv.className += ' bg-gray-200';
+            }
+            return seatDiv;
+        }
+
+        function renderSeatMap(container, arrangement, verificationData = {}) {
+            container.innerHTML = '';
+            const maxRow = Math.max(...arrangement.map(s => s.pos[0]));
+            const maxCol = Math.max(...arrangement.map(s => s.pos[1]));
+            container.style.gridTemplateColumns = `repeat(${maxCol + 1}, 1fr)`;
+
+            const arrangementMap = new Map(arrangement.map(s => [s.pos.join(','), s.student]));
+
+            const blackboard = document.createElement('div');
+            blackboard.textContent = '教卓';
+            blackboard.className = 'col-span-full bg-gray-800 text-white text-center py-2 rounded-md font-bold mb-2';
+            container.appendChild(blackboard);
+
+            for (let r = 0; r <= maxRow; r++) {
+                for (let c = 0; c <= maxCol; c++) {
+                    const student = arrangementMap.get(`${r},${c}`);
+                    if (student !== undefined) {
+                        const seatDiv = createSeatElement(student);
+                        if (student && verificationData[student.id]) {
+                            const v = verificationData[student.id];
+                            seatDiv.className = seatDiv.className.replace(/bg-\w+-\d+/g, v.status === 'ok' ? 'bg-green-100' : 'bg-red-100');
+                            seatDiv.className = seatDiv.className.replace(/border-\w+-\d+/g, v.status === 'ok' ? 'border-green-400' : 'border-red-400');
+
+                            let detailsHTML = '';
+                            if (v.tags.includes('apart')) detailsHTML += '<span class="text-red-500 text-xs">💔</span>';
+                            if (v.tags.includes('together')) detailsHTML += '<span class="text-pink-500 text-xs">💖</span>';
+
+                            if (v.messages.length > 0) {
+                                detailsHTML += `<div class="text-[0.65rem] mt-1 leading-tight text-gray-700 bg-white/60 rounded px-1 w-full overflow-hidden">${v.messages.map(escapeHtml).join('<br>')}</div>`;
+                            }
+                            seatDiv.innerHTML = `<div class="flex flex-col items-center w-full overflow-hidden">${formatName(student.name)}<div class="mt-1 flex flex-col items-center w-full">${detailsHTML}</div></div>`;
+                        }
+                        container.appendChild(seatDiv);
+                    } else {
+                        container.appendChild(document.createElement('div'));
+                    }
+                }
+            }
+        }
+
+        function startRoulette() {
+            aiMessage.textContent = 'AIが最適解を計算中です…';
+
+            const data = generateArrangements(students, activeSeats, constraints);
+            if (data.error || data.solutions.length === 0) {
+                alert('エラー: ' + (data.error || '条件を満たす席替え案が見つかりませんでした。条件設定に戻ります。'));
+                window.location.href = 'step3_public_conditions.html';
+                return;
+            }
+
+            solutions = data.solutions;
+            randoms = data.randoms;
+            allArrangements = [...randoms, ...solutions];
+            finalArrangement = solutions[Math.floor(Math.random() * solutions.length)];
+
+            let count = 0;
+            rouletteInterval = setInterval(() => {
+                renderSeatMap(seatMapContainer, allArrangements[count % allArrangements.length]);
+                count++;
+            }, 100);
+
+            setTimeout(() => {
+                clearInterval(rouletteInterval);
+                rouletteDisplay.classList.add('hidden');
+                resultArea.classList.remove('hidden');
+                renderSeatMap(finalSeatMapContainer, finalArrangement);
+                setSession('final_arrangement', finalArrangement);
+            }, 5000);
+        }
+
+        startRoulette();
+
+        // Modal Logic
+        const modal = document.getElementById('verification-modal');
+        const closeModalBtn = document.getElementById('close-modal');
+
+        verifyButton.addEventListener('click', () => {
+            const currentFinal = getSession('final_arrangement');
+            if (!currentFinal) {
+                alert('確認データが見つかりません。');
+                return;
+            }
+            const data = verifyArrangement(currentFinal, constraints, studentsOriginal);
+
+            const verificationSeatMap = document.getElementById('verification-seat-map');
+            renderSeatMap(verificationSeatMap, data.arrangement, data.verification);
+
+            const constraintsList = document.getElementById('constraints-list');
+            const studentsMap = new Map(data.all_students.map(s => [s.id, s.name]));
+            constraintsList.innerHTML = '';
+
+            const createList = (title, items) => {
+                if (items && items.length > 0) {
+                    const div = document.createElement('div');
+                    div.innerHTML = `<h5 class="font-semibold">${escapeHtml(title)}</h5>`;
+                    const ul = document.createElement('ul');
+                    ul.className = 'list-disc list-inside text-gray-700';
+                    items.forEach(item => {
+                        const li = document.createElement('li');
+                        li.textContent = item;
+                        ul.appendChild(li);
+                    });
+                    div.appendChild(ul);
+                    constraintsList.appendChild(div);
+                }
+            };
+
+            createList('💔 離すペア:', data.constraints.apart?.map(p => `${studentsMap.get(p[0])} と ${studentsMap.get(p[1])}`));
+            createList('💖 くっつけるペア:', data.constraints.together?.map(p => `${studentsMap.get(p[0])} と ${studentsMap.get(p[1])}`));
+            createList('👓 最前列:', data.constraints.front?.map(id => studentsMap.get(id)));
+            createList('🦒 最後列:', data.constraints.back?.map(id => studentsMap.get(id)));
+            createList('📌 固定席:', data.constraints.fixed?.map(f => `${studentsMap.get(f.student_id)} → (タテ${f.pos[0] + 1}, ヨコ${f.pos[1] + 1})`));
+            createList('✈️ 除外:', data.constraints.exclude?.map(id => studentsMap.get(id)));
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+
+        closeModalBtn.addEventListener('click', () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        });
+    </script>
+</body>
+</html>

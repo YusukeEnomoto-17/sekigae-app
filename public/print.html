@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>座席表印刷</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 10mm;
+        }
+        body {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .print-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .seat-map {
+            display: grid;
+            gap: 5px;
+            border: 2px solid #333;
+            padding: 10px;
+            background-color: #f3f4f6;
+        }
+        .seat {
+            border: 2px solid #6b7280;
+            background-color: white;
+            border-radius: 8px;
+            padding: 4px;
+            text-align: center;
+            min-height: 65px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.2;
+            overflow: hidden;
+            position: relative;
+        }
+        .seat .student-number {
+            position: absolute;
+            top: 2px;
+            left: 6px;
+            font-size: 20px;
+            color: #9ca3af;
+            font-weight: bold;
+            z-index: 0;
+        }
+        .seat .romaji {
+            font-size: 8px;
+            font-weight: normal;
+            color: #6b7280;
+            display: block;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            position: relative;
+            z-index: 1;
+        }
+        .seat .kana {
+            font-size: 10px;
+            font-weight: normal;
+            color: #4b5563;
+            white-space: nowrap;
+            display: inline-block;
+            max-width: 100%;
+            position: relative;
+            z-index: 1;
+        }
+        .seat .kanji {
+            font-size: 20px;
+            font-weight: bold;
+            color: #1f2937;
+            white-space: nowrap;
+            display: inline-block;
+            max-width: 100%;
+            position: relative;
+            z-index: 1;
+        }
+        .blackboard {
+            background-color: #374151;
+            color: white;
+            padding: 6px;
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 8px;
+        }
+        .no-print { display: none; }
+        @media print { .no-print { display: none; } }
+        @media screen { .no-print { display: block; } }
+    </style>
+</head>
+<body class="bg-gray-200">
+    <div id="empty-message" class="hidden p-8 text-center text-lg font-bold">
+        最終結果がありません。席替えを実行してください。
+    </div>
+
+    <div id="print-content">
+        <div class="no-print fixed top-4 right-4 bg-white p-4 rounded-lg shadow-lg z-50">
+            <h3 class="font-bold mb-2">印刷プレビュー</h3>
+            <p class="text-sm mb-4">このページを印刷してください。（Ctrl+P または Command+P）</p>
+            <button onclick="window.print()" class="w-full bg-blue-600 text-white font-bold py-2 px-4 rounded-md hover:bg-blue-700">
+                印刷する
+            </button>
+        </div>
+
+        <!-- 黒板が上バージョン -->
+        <div class="print-container p-4">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-center">座席表</h2>
+                <p class="text-lg text-gray-600 date-label"></p>
+            </div>
+            <div class="blackboard mb-4">教卓</div>
+            <div id="seat-map-front" class="seat-map"></div>
+        </div>
+
+        <div style="page-break-after: always;"></div>
+
+        <!-- 黒板が下バージョン -->
+        <div class="print-container p-4">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-center">座席表（教員目線）</h2>
+                <p class="text-lg text-gray-600 date-label"></p>
+            </div>
+            <div id="seat-map-teacher" class="seat-map"></div>
+            <div class="blackboard mt-4">教卓</div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { getSession } from './js/storage.js';
+        import { escapeHtml } from './js/common.js';
+
+        const arrangementList = getSession('final_arrangement');
+        if (!arrangementList || arrangementList.length === 0) {
+            document.getElementById('print-content').classList.add('hidden');
+            document.getElementById('empty-message').classList.remove('hidden');
+        } else {
+            const arrangementMap = new Map();
+            let maxRow = -1;
+            let maxCol = -1;
+
+            for (const item of arrangementList) {
+                if (item && item.pos && item.student) {
+                    const [r, c] = item.pos;
+                    arrangementMap.set(`${r},${c}`, item.student);
+                    if (r > maxRow) maxRow = r;
+                    if (c > maxCol) maxCol = c;
+                }
+            }
+
+            const rows = maxRow + 1;
+            const cols = maxCol + 1;
+
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const dateStr = `${year}年${month}月${day}日`;
+            document.querySelectorAll('.date-label').forEach(el => {
+                el.textContent = dateStr;
+            });
+
+            function createSeatCell(student) {
+                const cell = document.createElement('div');
+                cell.className = 'seat';
+                if (student) {
+                    const romajiHtml = student.name_en
+                        ? `<span class="romaji">${escapeHtml(student.name_en)}</span>`
+                        : '';
+                    cell.innerHTML = `
+                        <span class="student-number">${escapeHtml(student.number)}</span>
+                        ${romajiHtml}
+                        <span class="kana">${escapeHtml(student.name_kana)}</span>
+                        <span class="kanji">${escapeHtml(student.name)}</span>
+                    `;
+                }
+                return cell;
+            }
+
+            const frontMapEl = document.getElementById('seat-map-front');
+            frontMapEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const key = `${r},${c}`;
+                    if (arrangementMap.has(key)) {
+                        frontMapEl.appendChild(createSeatCell(arrangementMap.get(key)));
+                    } else {
+                        frontMapEl.appendChild(document.createElement('div'));
+                    }
+                }
+            }
+
+            const teacherMapEl = document.getElementById('seat-map-teacher');
+            teacherMapEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            for (let r = rows - 1; r >= 0; r--) {
+                for (let c = cols - 1; c >= 0; c--) {
+                    const key = `${r},${c}`;
+                    if (arrangementMap.has(key)) {
+                        teacherMapEl.appendChild(createSeatCell(arrangementMap.get(key)));
+                    } else {
+                        teacherMapEl.appendChild(document.createElement('div'));
+                    }
+                }
+            }
+
+            const adjustFontSize = (element, maxFontSize, minFontSize, maxWidth) => {
+                let fontSize = maxFontSize;
+                element.style.fontSize = fontSize + 'px';
+                while (element.scrollWidth > maxWidth && fontSize > minFontSize) {
+                    fontSize -= 0.5;
+                    element.style.fontSize = fontSize + 'px';
+                }
+            };
+
+            requestAnimationFrame(() => {
+                document.querySelectorAll('.seat').forEach(seat => {
+                    const maxWidth = seat.clientWidth - 8;
+                    if (maxWidth <= 0) return;
+                    const kanji = seat.querySelector('.kanji');
+                    if (kanji) adjustFontSize(kanji, 20, 10, maxWidth);
+                    const kana = seat.querySelector('.kana');
+                    if (kana) adjustFontSize(kana, 10, 7, maxWidth);
+                });
+            });
+        }
+    </script>
+</body>
+</html>

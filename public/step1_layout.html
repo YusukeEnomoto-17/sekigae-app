@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>インテリジェント席替えメーカー</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; }
+        .seat-btn { width: 60px; height: 60px; border: 2px solid #9ca3af; transition: all 0.2s; }
+        .seat-btn.active { background-color: #3b82f6; border-color: #1d4ed8; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-700">インテリジェント席替えメーカー</h1>
+        </header>
+        <main>
+            <div class="max-w-4xl mx-auto bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 mb-6" role="alert">
+                <p class="font-bold">教員向けメッセージ</p>
+                <p>※この画面は教員PCだけで扱ってください。生徒に見せるのは「公開設定」と「席替えルーレット」の画面だけです。</p>
+            </div>
+
+            <div class="max-w-4xl mx-auto bg-white p-8 rounded-xl shadow-md">
+                <h2 class="text-2xl font-bold text-center mb-2">座席レイアウト設定</h2>
+                <p class="text-center text-gray-500 mb-2">教室で使う座席をクリックして選択してください。（名簿の人数: <span id="student-count">0</span>人）</p>
+                <p class="text-center text-xs text-gray-400 mb-6">※何列にしても、印刷や表示は中央揃えになります。</p>
+
+                <div class="text-center mb-4 p-3 bg-gray-800 text-white rounded-md font-bold">
+                    教卓（黒板）
+                </div>
+
+                <div id="seat-grid" class="grid grid-cols-8 gap-2 mx-auto w-max mb-6"></div>
+
+                <div class="flex justify-center items-center mb-6 space-x-4">
+                    <div class="flex items-center"><div class="w-6 h-6 bg-blue-600 border-2 border-blue-800 rounded mr-2"></div><span>使用する座席</span></div>
+                    <div class="flex items-center"><div class="w-6 h-6 bg-white border-2 border-gray-400 rounded mr-2"></div><span>使用しない座席</span></div>
+                </div>
+
+                <p class="text-center text-gray-600 mb-6">選択された座席数: <span id="selected-count" class="font-bold">0</span></p>
+
+                <form id="layout-form">
+                    <div class="flex justify-between items-center">
+                        <a href="index.html" class="text-gray-600 hover:text-gray-800">&larr; 戻る</a>
+                        <button type="submit" class="bg-blue-600 text-white font-bold py-3 px-6 rounded-md hover:bg-blue-700 transition-colors duration-300 text-lg">
+                            次のステップへ進む &rarr;
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </main>
+        <footer class="text-center mt-12 text-sm text-gray-400">
+            <p>&copy; 2025 YusukeEnomoto. All Rights Reserved.</p>
+        </footer>
+    </div>
+
+    <script type="module">
+        import { getSession, setSession, requireSession } from './js/storage.js';
+
+        if (!requireSession(['students_original'])) {
+            throw new Error('Redirecting');
+        }
+
+        const students = getSession('students_original', []);
+        const studentCount = students.length;
+        document.getElementById('student-count').textContent = studentCount;
+
+        const grid = document.getElementById('seat-grid');
+        const selectedCountEl = document.getElementById('selected-count');
+        const form = document.getElementById('layout-form');
+
+        let activeSeats = [];
+        const initialCols = 6;
+        const requiredRows = Math.ceil(studentCount / initialCols);
+        for (let r = 0; r < requiredRows; r++) {
+            for (let c = 0; c < initialCols; c++) {
+                if (r * initialCols + c < studentCount) {
+                    activeSeats.push([r, c]);
+                }
+            }
+        }
+
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'seat-btn rounded-md';
+                button.dataset.row = r;
+                button.dataset.col = c;
+
+                if (activeSeats.some(pos => pos[0] === r && pos[1] === c)) {
+                    button.classList.add('active');
+                }
+
+                button.addEventListener('click', function () {
+                    this.classList.toggle('active');
+                    updateActiveSeats();
+                });
+                grid.appendChild(button);
+            }
+        }
+
+        function updateActiveSeats() {
+            activeSeats = [];
+            document.querySelectorAll('.seat-btn.active').forEach(btn => {
+                activeSeats.push([parseInt(btn.dataset.row, 10), parseInt(btn.dataset.col, 10)]);
+            });
+            selectedCountEl.textContent = activeSeats.length;
+        }
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (activeSeats.length > studentCount) {
+                alert(`座席数が名簿の人数（${studentCount}人）を超えています。${studentCount}席以下にしてください。`);
+                return;
+            }
+            setSession('active_seats', activeSeats);
+            window.location.href = 'step2_secret_conditions.html';
+        });
+
+        updateActiveSeats();
+    </script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>インテリジェント席替えメーカー</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-700">インテリジェント席替えメーカー</h1>
+        </header>
+        <main>
+            <div class="max-w-4xl mx-auto bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 mb-6" role="alert">
+                <p class="font-bold">教員向けメッセージ</p>
+                <p>※この画面は教員PCだけで扱ってください。生徒に見せるのは「公開設定」と「席替えルーレット」の画面だけです。</p>
+            </div>
+
+            <div class="max-w-2xl mx-auto bg-white p-8 rounded-xl shadow-md">
+                <h2 class="text-2xl font-bold text-center mb-2">生徒名簿の入力</h2>
+                <p class="text-center text-gray-500 mb-6">Excelやスプレッドシートから、名簿をそのままコピー＆ペーストしてください。</p>
+
+                <div id="error-box" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4" role="alert">
+                    <strong class="font-bold">エラー:</strong>
+                    <span id="error-message" class="block sm:inline"></span>
+                </div>
+
+                <form id="student-form">
+                    <div class="mb-4">
+                        <label for="student_data" class="block text-sm font-medium text-gray-700 mb-2">データ形式:</label>
+                        <div class="bg-gray-100 p-3 rounded-md text-sm text-gray-600">
+                            <p>以下の順でデータが並んでいる必要があります。</p>
+                            <p class="mt-1"><code>出席番号&emsp;漢字氏名&emsp;カタカナ氏名&emsp;ローマ字氏名(任意)</code></p>
+                            <p class="mt-2"><strong>例:</strong><br>1&emsp;山田 太郎&emsp;ヤマダ タロウ&emsp;Yamada Taro<br>2&emsp;鈴木 花子&emsp;スズキ ハナコ</p>
+                        </div>
+                    </div>
+                    <textarea name="student_data" id="student_data" rows="15" class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="ここに生徒データを貼り付け..."></textarea>
+
+                    <div class="mt-4 text-xs text-gray-500 text-center flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1 flex-shrink-0"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        <span>ここで入力される名簿情報はブラウザ内のみで処理され、画面を閉じると自動的に消去されます。</span>
+                    </div>
+
+                    <div class="mt-4 text-center">
+                        <a href="manual.html" target="_blank" class="text-blue-600 hover:text-blue-800 hover:underline">
+                            ？ このツールのつかいかた
+                        </a>
+                    </div>
+
+                    <button type="submit" class="mt-4 w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-md hover:bg-blue-700 transition-colors duration-300 text-lg">
+                        次のステップへ進む &rarr;
+                    </button>
+                </form>
+            </div>
+        </main>
+        <footer class="text-center mt-12 text-sm text-gray-400">
+            <p>&copy; 2025 YusukeEnomoto. All Rights Reserved.</p>
+        </footer>
+    </div>
+
+    <script type="module">
+        import { parseStudentData } from './js/seating.js';
+        import { clearSession, setSession } from './js/storage.js';
+
+        clearSession();
+
+        const form = document.getElementById('student-form');
+        const textarea = document.getElementById('student_data');
+        const errorBox = document.getElementById('error-box');
+        const errorMessage = document.getElementById('error-message');
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const students = parseStudentData(textarea.value);
+            if (students.length === 0) {
+                errorMessage.textContent = 'データを正しく読み込めませんでした。形式を確認してください。';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+            setSession('students_original', students);
+            window.location.href = 'step1_layout.html';
+        });
+    </script>
+</body>
+</html>
